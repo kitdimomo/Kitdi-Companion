@@ -6,7 +6,7 @@ import './styles/global.css'
 const root = document.getElementById('root')
 
 if (!root) {
-  throw new Error('Kitdi could not find the page root.')
+  throw new Error('Tankkeeper could not find the page root.')
 }
 
 createRoot(root).render(

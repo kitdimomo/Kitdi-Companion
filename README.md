@@ -1,8 +1,6 @@
-# Kitdi
+# Tankkeeper
 
-Kitdi is a small original companion: a digital creature now, and later a 3D-printed desk unit with a display, speaker, microphone, touch, and Wi-Fi. Both are meant to share personality, memories, and internal state.
-
-This repository is the first setup. The window shows a reserved space and a status line taken from a fixed instinct snapshot. There is no character design, no behaviour loop, and no AI call. Body, Instincts, and Brain are separate, and hardware adapters stay outside the creature core.
+Tankkeeper is a personal aquarium record book. This version stores everything in IndexedDB in the browser you have open. It does not upload records and it does not sync them to another device or browser.
 
 ## Run locally
 
@@ -18,16 +16,22 @@ The dev server listens on port 43123. Open [http://127.0.0.1:43123](http://127.0
 ```bash
 npm run build
 npm run typecheck
-npm run lint
 npm test
+npm run lint
 ```
 
-Copy `.env.example` to `.env` only when a later integration needs it. The example file has empty placeholders and no secrets. The app runs with nothing set.
+## Where data is stored
+
+Records, settings, and any photos included in a backup live in an IndexedDB database named `tankkeeper` for this site. Refreshing the page or closing the browser does not clear it. Clearing site data, using a different browser, or opening a private window does. Nothing in this version sends the aquarium to a server.
+
+Settings can export a versioned JSON backup. Import checks the file and shows a preview first. Restore replaces the records on this device only after you confirm it, and it does not merge them in silence.
+
+Measurements are litres, centimetres, and Celsius. Timestamps are stored in UTC and shown in Africa/Johannesburg unless you save another timezone.
 
 ## Where to read next
 
-- [Architecture](docs/ARCHITECTURE.md) — how Body, Instincts, and Brain stay apart, and why the creature does not need a constant AI connection.
-- [Roadmap](docs/ROADMAP.md) — prototypes from the digital character through the hybrid desk companion.
+- [Architecture](docs/ARCHITECTURE.md) — how records, history, and the storage seam stay apart.
+- [This version](docs/ROADMAP.md) — what the shell includes, and what it deliberately leaves out.
 
 ## License
 

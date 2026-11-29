@@ -1,83 +1,45 @@
 # Architecture
 
-Kitdi is a hybrid companion: a digital creature and, later, a small desktop device. Both should share personality, memories, and internal state. This repository only sets the boundaries those pieces will grow inside.
+Tankkeeper version 1 is a browser app. The window is React. The records live in IndexedDB behind one storage interface, so a shared backend can be added later without rewriting the pages.
 
-The creature is three systems. They can be reasoned about separately. Instincts and Body are enough for the creature to be on screen. Brain is optional, and a model is never required just to keep the creature present.
+## Principles
 
-Hardware is not a fourth system inside the core. A desk unit is a client of the same state, attached through `src/services`.
+1. Livestock and stocking proposals are different collections. A proposal is never listed as an animal in a tank.
+2. A missing measurement stays null. Import does not coerce it to zero, and the pages say “Not recorded”.
+3. A water test stays an event. The overview calls the newest one a latest recorded test. Removed livestock stays history.
+4. Care logs are observations and must say so. Species guidance is reference material and must say so. The two are not shown as the same kind of note.
+5. The database belongs to this browser on this device. Refreshing does not clear it, and this version does not sync it.
+6. A timezone save, export, or restore is reported as done only after the storage call resolves.
 
-## Creature Body
+## Storage seam
 
-Body is presentation: animations, expressions, and visual reactions, once those exist. The current `CreatureBody` lives in `src/creature/body.ts`. `expressionFor` returns a reserved placeholder. It does not draw a character and it does not animate.
+`TankkeeperStore` is the seam the interface calls. `src/storage/indexeddb.ts` is the only module that opens IndexedDB. Tests use an in-memory store with the same methods.
 
-Body does not decide mood. It does not open sockets, speakers, or microphones. A future display on the printed companion should mirror an expression Body already chose, via an adapter in `src/services`.
+Schema version 1 is created by the first migration. A later version appends a step and raises `SCHEMA_VERSION`. The opener runs only the steps between the stored version and the current one.
 
-## Creature Instincts
+On a first open, settings are inserted only when they are missing. A later save does not invent a timezone by overwriting a record it could not read, unless you explicitly save one.
 
-Instincts are the autonomous core: emotion, energy, curiosity, attention, and sleep. They publish an `InstinctSnapshot` from `src/creature/instincts.ts`. The Zustand store in `src/state/creatureStore.ts` holds that snapshot, and `useCreatureStatus` lets the window read it.
+If a stored row cannot be validated, it is hidden and named. It is not shown as zero, and export is blocked so a partial file cannot later wipe the unreadable row.
 
-The first snapshot is a fixed resting state: awake, calm, with energy, curiosity, and attention already filled in. There is no timer, no tick, and no behaviour loop. Later, Instincts can update the store on their own schedule. That schedule must not require a network call. If the network is down, or no model is configured, the creature still has a status.
+## Backup files
 
-## Creature Brain
+A backup is JSON:
 
-Brain is reserved for conversation, personality, memories, and decisions. `src/creature/brain.ts` exposes `CreatureBrain`. The offline implementation describes a personality that is not written yet, returns no memories, and answers `consider` with `handled: false` and `reason: "brain-offline"`.
+- `format`: `tankkeeper-backup`
+- `formatVersion`: `1`
+- `schemaVersion`: `1`
 
-Nothing on the render path calls Brain. The status line comes from Instincts. When a model is added, Brain should reach it through `src/services` and only for moments that need language or a decision: a reply, a recollection, a choice. Keeping the creature breathing, blinking, or asleep is Instincts' job, not an API call.
+Import validates the file and shows counts, warnings, and errors. Choosing a file does not write anything. Restore runs only after the confirmation control is checked and the replace button is pressed. The acknowledgement is checked again inside the store. One transaction clears the collections and writes the file. A missing collection is refused, because absence is not the same as an empty list. An empty list is explicit and, after confirmation, removes those records.
 
-## How the three communicate
+## Time and units
 
-```
-Instincts  --snapshot-->  store  --read-->  window
-                |
-                +----snapshot----> Body (expression, later animation)
-
-Brain reads a snapshot only when a decision or a conversation needs it.
-Body does not call Brain in order to render.
-Brain does not own the snapshot.
-```
-
-- Instincts are the source of the snapshot.
-- The store is a read model for the interface. It is not a second brain and it does not talk to devices.
-- Body may read a snapshot when it needs an expression. It does not own the numbers underneath.
-- Brain may later read the same snapshot and return an intent. Until it is online, `consider` refuses and the caller continues with Instincts alone.
-- No step in this path performs an AI request.
-
-A suggested intent from Brain, when one exists, should be a plain value the Instincts or Body can accept or ignore. Brain should not reach into the DOM, and Body should not reach into a model client.
-
-## Hardware stays outside the core
-
-`src/services` holds the future edges:
-
-- `hardware.ts` — display, touch, and the desk unit connection
-- `voice.ts` — microphone and speaker
-- `ai.ts` — a conversation client Brain may use later
-
-Each one ships as a stub that reports nothing is attached. Shared contracts for those stubs live in `src/types/services.ts`. Creature contracts live in `src/types/creature.ts`.
-
-`src/creature` does not import `src/services`. A device adapter may import creature types and the store. The other direction would tie mood, sleep, and expression to a particular board or vendor SDK.
-
-The browser window and the printed companion are both clients. The window renders the snapshot with React. The desk unit will render it through the hardware bridge. Neither client is the place where mood is invented.
-
-## The creature without a constant AI connection
-
-Presence does not depend on Brain.
-
-1. Instincts publish a snapshot from local state.
-2. The store keeps the latest snapshot.
-3. Body and the window render from that snapshot.
-
-Conversation, memory retrieval, and voiced replies can fail or stay unconfigured. The snapshot still exists, and the window can still show it. Prototype work that adds a model must keep this path intact: booting the app, and leaving it open, must not require an API key or a successful request.
+Timestamps are stored as UTC ISO strings with an offset. A date without a time is rejected rather than stored as midnight. Calendar dates such as an acquisition day stay `YYYY-MM-DD`. The default display zone is Africa/Johannesburg. Volume, length, and temperature are litres, centimetres, and Celsius. This version does not convert other units.
 
 ## Layout
 
 | Path | Role |
 | --- | --- |
-| `src/components` | Window layout, reserved creature space, status line |
-| `src/creature` | Body, Instincts, and Brain |
-| `src/state` | Shared snapshot |
-| `src/hooks` | React bindings over the store |
-| `src/services` | AI, voice, and hardware adapters |
-| `src/types` | Contracts shared by the systems above |
+| `src/ui` | Shell, navigation, section pages, settings |
+| `src/domain` | Record types, display copy, counts that refuse to invent totals |
+| `src/storage` | Interface, IndexedDB adapter, migrations, backup validation |
 | `src/styles` | Plain CSS |
-| `src/assets` | Future visual and audio files |
-| `docs` | Architecture and roadmap |
